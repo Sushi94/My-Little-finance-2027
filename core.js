@@ -1,5 +1,6 @@
 /* Données et calculs. Montants en centimes entiers, dates en 'AAAA-MM-JJ'. */
-const MIN='2026-07-01';
+const START='2027-01-01'; /* début de l'application : les soldes partent d'ici */
+const MIN='2026-01-01';   /* historique saisissable, sans effet sur les soldes */
 const pad=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const toDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
@@ -7,7 +8,8 @@ const addDays=(s,n)=>{const d=toDate(s);d.setDate(d.getDate()+n);return iso(d)};
 const daysIn=ym=>{const[y,m]=ym.split('-').map(Number);return new Date(y,m,0).getDate()};
 const addMonths=(ym,n)=>{let[y,m]=ym.split('-').map(Number);const t=y*12+m-1+n;return Math.floor(t/12)+'-'+pad(t%12+1)};
 const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&iso(toDate(s))===s;
-const today=()=>{const t=iso(new Date());return t<MIN?MIN:t};
+const today=()=>{const t=iso(new Date());return t<START?START:t};
+const isHistory=d=>d<START;
 const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const monthName=ym=>MOIS[+ym.slice(5,7)-1];
 const fdate=s=>s.slice(8)+'/'+s.slice(5,7)+'/'+s.slice(0,4);
@@ -104,7 +106,7 @@ function effect(t,acc){
   if(t.type==='epargne'){const s=t.withdraw?-1:1;if(t.account===acc)e-=s*t.amount;if(t.toAccount===acc)e+=s*t.amount}
   return e;
 }
-const balance=(a,date,list=paidTx())=>a.initial+list.reduce((s,t)=>t.date<=date?s+effect(t,a.id):s,0);
+const balance=(a,date,list=paidTx())=>a.initial+list.reduce((s,t)=>t.date>=START&&t.date<=date?s+effect(t,a.id):s,0);
 function totals(date,list=paidTx()){
   let courant=0,epargne=0;
   for(const a of get('accounts')){const b=balance(a,date,list);if(a.type==='epargne')epargne+=b;else courant+=b}
@@ -122,6 +124,7 @@ function occurrences(r,from,to){
   return out;
 }
 function pending(from,to){
+  if(from<START)from=START;
   const done=new Set(allTx().filter(t=>t.recId).map(t=>t.recId+'|'+t.occ));
   return get('recurring').filter(r=>r.active!==false).flatMap(r=>occurrences(r,from,to).filter(d=>!done.has(r.id+'|'+d)&&!(r.skipped||[]).includes(d))
     .map(d=>({...r.tpl,status:'prevu',recId:r.id,occ:d,date:d,planned:true}))).sort((a,b)=>a.date.localeCompare(b.date));
@@ -188,7 +191,7 @@ function summary(ym){
   if(m.rev)out.push(`Revenus reçus : ${eur(m.rev)}, taux d’épargne ${Math.round(m.ep/m.rev*100)} %.`);
   return out;
 }
-const goalSaved=g=>g.initial+sum(paidTx().filter(t=>t.goal===g.id),t=>t.withdraw?-t.amount:t.amount);
+const goalSaved=g=>g.initial+sum(paidTx().filter(t=>t.goal===g.id&&!isHistory(t.date)),t=>t.withdraw?-t.amount:t.amount);
 function notifications(){
   const s=settings(),n=[],now=today(),ym=now.slice(0,7),add=(type,id,text)=>{if(s.notif[type]&&!s.dismissed.includes(id))n.push({type,id,text})};
   for(const p of pending(MIN,addDays(now,7))){

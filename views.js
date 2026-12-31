@@ -103,7 +103,7 @@ ACT.delGoal=(d,el)=>{if(!armed(el))return;put('goals',get('goals').filter(g=>g.i
 ui.from=null;ui.to=null;ui.cmp=null;
 VIEWS.statistiques=()=>{
   const y=ui.ym.slice(0,4);
-  ui.to??=ui.ym;ui.from??=y==='2026'?'2026-07':y+'-01';
+  ui.to??=ui.ym;ui.from??=y+'-01';
   if(ui.from>ui.to)ui.from=ui.to;
   const span=(x,y)=>{const l=[];for(let m=x;m<=y&&l.length<60;m=addMonths(m,1))l.push(m);return l};
   const months=span(ui.from,ui.to);
@@ -111,14 +111,14 @@ VIEWS.statistiques=()=>{
   const rev=sum(data,d=>d.rev),dep=sum(data,d=>d.dep),ep=sum(data,d=>d.ep);
   const kind=k=>sum(cats.filter(([id])=>cat(id).kind===k),e=>e[1]);
   const labels=months.map(m=>monthName(m).slice(0,4)+(months.length>12?' '+m.slice(2,4):'.'));
-  const past=data.filter(d=>d.start<=today());
-  const years=[...new Set(allTx().map(t=>t.date.slice(0,4)).concat('2026'))].sort();
+  const past=data.filter(d=>d.start>=START&&d.start<=today());
+  const years=[...new Set(allTx().map(t=>t.date.slice(0,4)).concat('2027'))].sort();
   /* période comparée : même durée, par défaut juste avant */
   const cFrom=ui.cmp??addMonths(ui.from,-months.length),cTo=addMonths(cFrom,months.length-1),other=paidTx().filter(t=>t.date.slice(0,7)>=cFrom&&t.date.slice(0,7)<=cTo);
   const A=Object.fromEntries(cats),B=Object.fromEntries(byCat(other)),short=(x,y)=>x===y?monthName(x)+' '+x.slice(0,4):monthName(x).slice(0,4)+'. '+x.slice(0,4)+' – '+monthName(y).slice(0,4)+'. '+y.slice(0,4);
   const revCats=Object.entries(list.filter(t=>t.type==='revenu').reduce((o,t)=>(o[t.cat||'']=(o[t.cat||'']||0)+t.amount,o),{})).sort((x,y)=>y[1]-x[1]);
   const stat=(l,v)=>`<section class="card stat s3"><div class="muted">${l}</div><div class="big">${v}</div></section>`;
-  const pick=(id,v)=>`<input type="month" class="auto" id="${id}" data-change="period" min="2026-07" value="${v}">`;
+  const pick=(id,v)=>`<input type="month" class="auto" id="${id}" data-change="period" min="2026-01" value="${v}">`;
   return head('Statistiques','')+`<div class="row" style="margin-bottom:12px">${[['m','Mois'],['q','Trimestre'],['y','Année']].map(([k,l])=>`<button data-act="preset" data-v="${k}">${l}</button>`).join('')}<span class="muted">Du</span>${pick('sf',ui.from)}<span class="muted">au</span>${pick('st',ui.to)}<button class="mini" data-act="expP" data-v="csv">CSV</button><button class="mini" data-act="expP" data-v="xlsx">Excel</button><button class="mini" data-act="expP" data-v="pdf">PDF</button></div><div class="grid">
   <section class="card hero"><div><h2>Bilan de ${monthName(ui.ym)} ${y}</h2>${summary(ui.ym).map(x=>`<div>${esc(x)}</div>`).join('')}<div class="row" style="margin-top:10px">${monthNav()}</div></div>${teckel('calcul',170)}</section>
   ${stat('Revenus',eur(rev))}${stat('Dépenses',eur(dep))}${stat('Épargne nette',eur(ep))}${stat('Taux d’épargne',rev?Math.round(ep/rev*100)+' %':'—')}
@@ -131,12 +131,12 @@ VIEWS.statistiques=()=>{
   <section class="card s4"><h2>Années</h2><div class="scroll"><table><tr><th>Année</th><th>Revenus</th><th>Dépenses</th></tr>${years.map(yy=>{const l=paidTx().filter(t=>t.date.startsWith(yy));return `<tr><td>${yy}</td><td>${eur(sum(l.filter(t=>t.type==='revenu')))}</td><td>${eur(sum(l.filter(t=>t.type==='depense')))}</td></tr>`}).join('')}</table></div></section></div>`;
 };
 ACT.preset=d=>{const y=ui.ym.slice(0,4),q=Math.floor((+ui.ym.slice(5)-1)/3);
-  [ui.from,ui.to]=d.v==='m'?[ui.ym,ui.ym]:d.v==='q'?[y+'-'+pad(q*3+1),y+'-'+pad(q*3+3)]:[y+'-01',y+'-12'];if(ui.from<MIN.slice(0,7))ui.from=MIN.slice(0,7);ui.cmp=null;render()};
+  [ui.from,ui.to]=d.v==='m'?[ui.ym,ui.ym]:d.v==='q'?[y+'-'+pad(q*3+1),y+'-'+pad(q*3+3)]:[y+'-01',y+'-12'];ui.cmp=null;render()};
 CHANGE.period=(d,el)=>{if(!el.value)return;if(el.id==='sf')ui.from=el.value;else if(el.id==='st')ui.to=el.value;else ui.cmp=el.value;setTimeout(render)};
 
 /* ---------- comptes ---------- */
 const TYPES={courant:['Compte courant','🏦'],epargne:['Compte épargne','🐖'],especes:['Espèces','💶'],carte:['Carte bancaire','💳'],autre:['Compte personnalisé','👛']};
-VIEWS.comptes=()=>head('Comptes','<div class="row"><button data-act="transfer">Virement</button><button class="primary" data-act="editAcc">Nouveau compte</button></div>')+`<div class="grid">${get('accounts').map(a=>`<section class="card s4"><div class="row" style="justify-content:space-between"><span class="ico" style="box-shadow:inset 0 0 0 3px ${esc(a.color||'#c9899d')}">${TYPES[a.type]?.[1]}</span><button class="mini" data-act="editAcc" data-id="${esc(a.id)}">Modifier</button></div><h2 style="margin:10px 0 0">${esc(a.name)}</h2><div class="big" style="font-size:1.6rem">${eur(balance(a,today()))}</div><div class="muted">${TYPES[a.type]?.[0]} · départ ${eur(a.initial)}</div><button class="mini" data-act="history" data-id="${esc(a.id)}">Historique</button></section>`).join('')}</div>`;
+VIEWS.comptes=()=>head('Comptes','<div class="row"><button data-act="transfer">Virement</button><button class="primary" data-act="editAcc">Nouveau compte</button></div>')+`<div class="grid">${get('accounts').map(a=>`<section class="card s4"><div class="row" style="justify-content:space-between"><span class="ico" style="box-shadow:inset 0 0 0 3px ${esc(a.color||'#c9899d')}">${TYPES[a.type]?.[1]}</span><button class="mini" data-act="editAcc" data-id="${esc(a.id)}">Modifier</button></div><h2 style="margin:10px 0 0">${esc(a.name)}</h2><div class="big" style="font-size:1.6rem">${eur(balance(a,today()))}</div><div class="muted">${TYPES[a.type]?.[0]} · départ au 01/01/2027 : ${eur(a.initial)}</div><button class="mini" data-act="history" data-id="${esc(a.id)}">Historique</button></section>`).join('')}</div>`;
 ACT.history=d=>{const l=allTx().filter(t=>t.account===d.id||t.toAccount===d.id).sort((x,y)=>y.date.localeCompare(x.date));
   modal('Historique : '+accName(d.id),`<div class="list">${l.slice(0,200).map(t=>txRow(t)).join('')||empty('Aucune opération.','calendrier')}</div>`,null)};
 ACT.transfer=()=>txForm({type:'virement',name:'Virement'});
@@ -162,7 +162,7 @@ VIEWS.parametres=()=>{
   const s=settings();
   return head('Paramètres','<button class="primary" data-act="editCat">Nouvelle catégorie</button>')+`<div class="grid">
   ${Object.entries(KINDS).map(([k,l])=>`<section class="card s6"><h2>${l}</h2><div class="list">${get('categories').filter(c=>c.kind===k).map(c=>`<div class="item"><span class="ico" style="box-shadow:inset 0 0 0 2px ${esc(c.color)}">${esc(c.icon)}</span><div class="grow">${esc(c.name)}${c.archived?' <span class="muted">(archivée)</span>':''}<div class="muted">${esc(c.desc||'')}</div><div class="muted">${[c.budget!=null?'budget '+eur(c.budget):'',(c.subs||[]).join(', ')].filter(Boolean).map(esc).join(' · ')}</div></div><button class="mini" data-act="editCat" data-id="${esc(c.id)}">Modifier</button></div>`).join('')}</div></section>`).join('')}
-  <section class="card s6"><h2>Profil</h2><label>Prénom<input id="pn" data-change="name" maxlength="30" value="${esc(s.name)}"></label><p class="muted">Devise : euro · Dates : JJ/MM/AAAA · Langue : français · Année de départ : 2027</p><div class="row"><button data-act="wizRestart">Revoir l’initialisation</button><a class="btn" href="#comptes">Gérer les comptes</a></div></section>
+  <section class="card s6"><h2>Profil</h2><label>Prénom<input id="pn" data-change="name" maxlength="30" value="${esc(s.name)}"></label><p class="muted">Devise : euro · Dates : JJ/MM/AAAA · Langue : français · Année de départ : 2027 · Historique : 2026</p><div class="row"><button data-act="wizRestart">Revoir l’initialisation</button><a class="btn" href="#comptes">Gérer les comptes</a></div></section>
   <section class="card s6"><h2>Apparence</h2><div class="form"><label>Thème<select id="th" data-change="theme">${opts([['auto','Automatique'],['light','Clair'],['dark','Sombre']],s.theme)}</select></label><label>Couleur principale<input type="color" id="col" data-change="accent" value="${esc(s.accent)}"></label></div></section>
   <section class="card s6"><h2>Moyens de paiement</h2><label>Un par ligne<textarea id="meth" rows="5" data-change="methods">${esc(s.methods.join('\n'))}</textarea></label></section>
   <section class="card s6"><h2>Notifications</h2>${[['factures','Factures à venir'],['budgets','Budgets presque dépassés'],['objectifs','Objectifs proches'],['inhabituel','Dépenses inhabituelles'],['recurrents','Paiements récurrents'],['bilan','Bilan mensuel']].map(([k,l])=>`<label style="flex-direction:row;align-items:center;padding:5px 0"><input type="checkbox" id="n_${k}" data-change="notif" data-k="${k}" ${s.notif[k]?'checked':''}>${l}</label>`).join('')}<p class="muted">Elles s’affichent sur le dashboard quand tu ouvres l’application.</p></section>

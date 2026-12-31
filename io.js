@@ -2,6 +2,7 @@
 async function download(filename,data){
   let dl=null;try{dl=window.claude?.use&&await claude.use('downloads')}catch(e){}
   if(dl){try{await dl.save({filename,data});toast('Fichier prêt','coin')}catch(e){if(e.code!=='declined')toast('Téléchargement impossible ici : ouvre l’application dans un navigateur.','calcul')}}
+  else if(!window.claude){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
   else toast('Téléchargement indisponible dans cet aperçu','calcul');
 }
 const loadScript=src=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('Chargement impossible, réessaie.'))};document.head.append(s)});
@@ -68,8 +69,8 @@ function readImport(text){
     const flow=type==='virement'||type==='epargne',c=find(get('categories').filter(c=>(c.kind==='revenu')===(type==='revenu')),v('Catégorie'));
     const bad=!validDate(date)||date<MIN?'date':!type?'type':!(amount>0)?'montant':!v('Nom')?'nom':!acc?'compte inconnu':flow&&(!to||to.id===acc.id)?'compte destination':v('Catégorie')&&!flow&&!c?'catégorie inconnue':null;
     if(bad){errors.push(`Ligne ${i+2} : ${bad}`);return}
-    const t={id:uid()+i,type,status:status==='paye'&&date>today()?'prevu':status,name:v('Nom').slice(0,80),amount,date,account:acc.id,note:v('Commentaire')};
-    if(flow){t.toAccount=to.id;if(type==='epargne'){t.goal=find(get('goals'),v('Objectif'))?.id||'';t.withdraw=norm(v('Sens'))==='retrait'}}
+    const t={id:uid()+i,type,status:isHistory(date)&&status==='prevu'?'paye':status==='paye'&&date>today()?'prevu':status,name:v('Nom').slice(0,80),amount,date,account:acc.id,note:v('Commentaire')};
+    if(flow){t.toAccount=to.id;if(type==='epargne'){t.goal=isHistory(date)?'':find(get('goals'),v('Objectif'))?.id||'';t.withdraw=norm(v('Sens'))==='retrait'}}
     else Object.assign(t,{cat:c?.id||'',sub:v('Sous-catégorie'),method:v('Moyen de paiement')});
     /* doublons comparés à l'historique ; deux lignes identiques du fichier sont conservées */
     if(findDuplicate(t,existing))dup++;else ok.push(t);

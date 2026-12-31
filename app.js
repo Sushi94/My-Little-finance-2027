@@ -15,8 +15,8 @@ function render(){
   const wiz=!settings().onboarded&&writable();
   $('.app').classList.toggle('shell-off',wiz);$('.fab').hidden=wiz;
   if(wiz){if(!$('#wizard'))renderWizard();return}
-  $('#nav').innerHTML='<b><img class="logo" src="icons/icon-192.png" alt="">My Little Finance</b>'+PAGES.map(([k,l,d])=>`<a href="#${k}" ${k===page?'aria-current="page"':''}><svg viewBox="0 0 24 24"><path d="${d}"/></svg><span>${l}</span></a>`).join('');
-  const banner=S.error?S.error:S.mode==='local'?'Mode aperçu : les données restent seulement dans ce navigateur.':S.mode==='offline'?'Base de données injoignable. La saisie est bloquée pour protéger tes données : recharge la page.':'';
+  $('#nav').innerHTML='<b><img src="icons/logo.png" alt="">My Little Finance</b>'+PAGES.map(([k,l,d])=>`<a href="#${k}" ${k===page?'aria-current="page"':''}><svg viewBox="0 0 24 24"><path d="${d}"/></svg><span>${l}</span></a>`).join('');
+  const banner=S.error?S.error:S.mode==='local'?(window.claude?'Mode aperçu : les données restent seulement dans ce navigateur.':'Tes données restent sur cet appareil : pense à faire une sauvegarde (Paramètres).'):S.mode==='offline'?'Base de données injoignable. La saisie est bloquée pour protéger tes données : recharge la page.':'';
   $('#main').innerHTML=(banner?`<div class="banner">${esc(banner)}</div>`:'')+`<div class="${render.last===page?'':'view'}">${VIEWS[page]()}</div>`;
   if(render.last!==page)window.scrollTo(0,0);
   render.last=page;
@@ -26,9 +26,9 @@ const monthNav=()=>`<div class="row"><button data-act="month" data-v="-1" aria-l
  <select id="selM" class="auto" data-change="pickMonth" aria-label="Mois">${MOIS.map((m,i)=>`<option value="${i+1}" ${i+1===+ui.ym.slice(5)?'selected':''}>${m}</option>`).join('')}</select>
  <select id="selY" class="auto" data-change="pickMonth" aria-label="Année">${[0,1,2,3,4,5,6,7,8].map(i=>`<option ${2026+i===+ui.ym.slice(0,4)?'selected':''}>${2026+i}</option>`).join('')}</select>
  <button data-act="month" data-v="1" aria-label="Mois suivant">›</button></div>`;
-const head=(title,extra=monthNav())=>{const n=notifications().length;return `<header class="top"><div class="row" style="flex-wrap:nowrap"><img class="logo" src="icons/icon-192.png" alt="My Little Finance"><h1>${title}</h1></div><div class="row">${extra}<button data-act="center" aria-label="Notifications">🔔${n?' '+n:''}</button></div></header>`};
+const head=(title,extra=monthNav())=>{const n=notifications().length;return `<header class="top"><h1>${title}</h1><div class="row">${extra}<button data-act="center" aria-label="Notifications">🔔${n?' '+n:''}</button></div></header>`};
 ACT.month=d=>{const n=addMonths(ui.ym,+d.v);if(n>=MIN.slice(0,7))ui.ym=n;render()};
-CHANGE.pickMonth=()=>{const n=$('#selY').value+'-'+pad($('#selM').value);ui.ym=n<MIN.slice(0,7)?MIN.slice(0,7):n;render()};
+CHANGE.pickMonth=()=>{ui.ym=$('#selY').value+'-'+pad($('#selM').value);render()};
 const empty=(text,mood)=>`<div class="empty">${mood?teckel(mood,130):''}<div>${text}</div></div>`;
 const progress=(v,max,cls=state(v,max))=>`<div class="bar"><i class="${cls}" style="width:${Math.min(100,max?v/max*100:0)}%"></i></div>`;
 
@@ -70,10 +70,11 @@ VIEWS.dashboard=()=>{
   const mood=b.total&&b.used>b.total?'calcul':good?'dodo':'coin';
   const kv=(l,v,cls='')=>`<div class="kv"><span class="muted">${l}</span><b class="${cls}">${v}</b></div>`;
   const last=paidTx().concat(allTx()).map(t=>t.updated).filter(Boolean).sort().at(-1);
-  const months=[5,4,3,2,1,0].map(i=>addMonths(ui.ym,-i)).filter(x=>x>=MIN.slice(0,7)),data=months.map(x=>month(x));
+  const months=[5,4,3,2,1,0].map(i=>addMonths(ui.ym,-i)).filter(x=>x>=START.slice(0,7)||monthTx(x).length),data=months.map(x=>month(x));
   const bills=[...allTx().filter(t=>statusOf(t)==='prevu'),...pending(MIN,addDays(now,45))].filter(t=>t.type==='depense'&&t.date<=addDays(now,45)).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5);
   const top=b.lines.filter(l=>l.on&&l.limit).sort((x,y)=>y.spent/y.limit-x.spent/x.limit).slice(0,4);
   const goals=get('goals').filter(g=>goalSaved(g)<g.target);
+  if(isHistory(m.start))return historyView(m,p,data);
   return head((name?'Coucou '+esc(name)+', ':'')+'ton mois de '+monthName(ui.ym))+`<div class="grid">
   <section class="card hero"><div><div>${HELLO[+ui.ym.slice(5)-1]}</div><div class="muted">Solde réel de tous les comptes au ${fdate(m.at<MIN?MIN:m.at)}</div><div class="big">${eur(m.total)}</div>
    <div class="muted">${delta(m.total-m.prevTotal,true)} depuis la fin du mois précédent · dont épargne ${eur(m.epargne)}</div>
@@ -90,6 +91,19 @@ VIEWS.dashboard=()=>{
   <section class="card s6"><h2>Factures à venir</h2><div class="list">${bills.map(t=>txRow(t)).join('')||empty('Aucune facture prévue.','calendrier')}</div></section>
   <section class="card"><h2>Objectifs en cours</h2>${goals.map(g=>kv(esc(g.icon)+' '+esc(g.name),`${eur(goalSaved(g))} / ${eur(g.target)}`)+progress(goalSaved(g),g.target,'ok')).join('')||'<a href="#objectifs">Créer un objectif</a>'}</section></div>`;
 };
+/* mois de 2026 : dépenses et revenus seulement, pas de soldes */
+function historyView(m,p,data){
+  const year=paidTx().filter(t=>isHistory(t.date)),of=k=>sum(year.filter(t=>t.type===k));
+  return head('Historique : '+monthName(m.ym)+' 2026')+`<div class="grid">
+  <section class="card hero"><div><div class="muted">Dépenses de ${monthName(m.ym)} 2026</div><div class="big">${eur(m.dep)}</div>
+   <div class="muted">Sur toute l’année 2026 : ${eur(of('depense'))} de dépenses · ${eur(of('revenu'))} de revenus</div>
+   <div class="muted">Ces opérations ne changent pas tes soldes, qui commencent au 01/01/2027.</div>
+   <div class="row" style="margin-top:10px"><button class="primary" data-act="addTx">Ajouter une dépense de ${monthName(m.ym)}</button><button data-act="goStart">Revenir à 2027</button></div></div>${teckel('calendrier',170)}</section>
+  <section class="card s6"><h2>Revenus et dépenses</h2>${bars(data.map(d=>monthName(d.ym).slice(0,4)+'.'),[{name:'Revenus',color:'#8dbb9c',values:data.map(d=>d.rev)},{name:'Dépenses',color:'var(--accent)',values:data.map(d=>d.dep)}])}</section>
+  <section class="card s6"><h2>Dépenses par catégorie</h2>${donut(byCat(m.real))}</section>
+  <section class="card"><h2>Opérations du mois</h2><div class="list">${[...m.real].sort((a,b)=>b.date.localeCompare(a.date)).map(t=>txRow(t)).join('')||empty('Rien pour ce mois. Ajoute une dépense.','salut')}</div></section></div>`;
+}
+ACT.goStart=()=>{ui.ym=today().slice(0,7);render()};
 ACT.dismiss=d=>{const s=settings();put('settings',{...s,dismissed:[...s.dismissed,d.id].slice(-300)});render();if($('#modal').firstChild)ACT.center()};
 
 /* ---------- fenêtre ---------- */
@@ -116,10 +130,12 @@ function toast(text,mood='coin'){
 function confetti(){for(let i=0;i<70;i++){const s=document.createElement('span');s.className='confetti';s.style.cssText=`left:${Math.random()*100}vw;background:${['#e9bcc3','#a9556b','#f2c45a','#8fb8a8'][i%4]};animation-delay:${Math.random()*.6}s`;document.body.append(s);setTimeout(()=>s.remove(),3500)}}
 
 /* ---------- formulaire de transaction ---------- */
+const realToday=()=>iso(new Date());
+const defaultDate=()=>!isHistory(ui.ym+'-01')?today():realToday().startsWith(ui.ym)?realToday():ui.ym+'-01';
 function txForm(init={},opts2={}){
   if(!writable())return toast('Base de données non disponible','calcul');
   const editing=!!init.id;
-  const t={type:'depense',name:'',date:today(),method:settings().methods[0],account:get('accounts')[0]?.id,...init};
+  const t={type:'depense',name:'',date:defaultDate(),method:settings().methods[0],account:get('accounts')[0]?.id,...init};
   const accounts=get('accounts').map(a=>[a.id,a.name]);
   const savings=get('accounts').filter(a=>a.type==='epargne').map(a=>[a.id,a.name]);
   let dupOk='',f;
@@ -143,7 +159,7 @@ function txForm(init={},opts2={}){
     const amount=parseAmount(v.amount),name=v.name.trim();
     if(amount==null||amount<=0)return'Indique un montant positif, par exemple 12,50.';
     if(!name)return'Donne un nom à la transaction.';
-    if(!validDate(v.date)||v.date<MIN)return'La date doit être le 01/07/2026 ou après. Le solde de départ se règle dans Comptes.';
+    if(!validDate(v.date)||v.date<MIN)return'La date doit être le 01/01/2026 ou après.';
     const x={id:t.id||uid(),type:v.type,status:v.status,created:t.created,name,amount,date:v.date,note:v.note.trim(),account:v.account,recId:t.recId,occ:t.occ};
     if(v.type==='depense'||v.type==='revenu')Object.assign(x,{cat:v.cat,sub:v.sub.trim(),method:v.method});
     else{
@@ -151,6 +167,11 @@ function txForm(init={},opts2={}){
       if(v.toAccount===v.account)return'Choisis deux comptes différents.';
       x.toAccount=v.toAccount;
       if(v.type==='epargne'){x.goal=v.goal;x.withdraw=v.withdraw==='1'}
+    }
+    if(isHistory(x.date)){
+      if(x.status==='prevu')return'En 2026, choisis « Payé / reçu » ou « Annulé ».';
+      if(v.freq)return'La répétition commence à partir de 2027.';
+      x.goal&&=''; /* les objectifs partent de leur montant de départ */
     }
     if(x.status==='paye'&&x.date>today())return'Une opération future ne peut pas être « payée » : choisis « Prévu ».';
     const dup=findDuplicate(x),key=[x.date,x.amount,norm(x.name),x.type].join('|');
@@ -166,10 +187,13 @@ function txForm(init={},opts2={}){
     if(goal&&before<goal.target&&goalSaved(goal)>=goal.target){confetti();toast('Objectif « '+goal.name+' » atteint !','fete')}
     else toast(editing?'Transaction mise à jour':x.type==='revenu'?'Revenu ajouté':x.type==='epargne'?'Dans la tirelire !':'C’est noté !',x.type==='epargne'?'tirelire':'coin');
   },editing?`<button type="button" data-act="delTx" data-id="${esc(t.id)}">Supprimer</button>`:'');
+  const hint=document.createElement('p');hint.className='muted';hint.textContent='Historique 2026 : cette opération ne change pas tes soldes de 2027.';
+  f.querySelector('.form').after(hint);
   const sync=()=>{
     const type=f.type.value,flow=type==='virement'||type==='epargne';
     const show=(n,on)=>{const el=f.elements[n];if(el)el.closest('label').hidden=!on};
-    show('cat',!flow);show('sub',!flow);show('method',!flow);show('toAccount',flow);show('withdraw',type==='epargne');show('goal',type==='epargne');show('end',!!f.elements.freq?.value);
+    show('cat',!flow);show('sub',!flow);show('method',!flow);show('toAccount',flow);show('withdraw',type==='epargne');const d=f.date.value,past=d>=MIN&&d<START;if(past&&f.elements.freq)f.freq.value='';
+    show('goal',type==='epargne'&&!past);show('freq',!past);show('end',!!f.elements.freq?.value);hint.hidden=!past;
     const sel=f.cat.value||t.cat||'';
     f.cat.innerHTML=opts(get('categories').filter(c=>(c.kind==='revenu')===(type==='revenu')&&(!c.archived||c.id===t.cat)).sort((a,b)=>!!b.fav-!!a.fav).map(c=>[c.id,(c.fav?'★ ':'')+c.icon+' '+c.name]),sel);
     f.toAccount.innerHTML=opts(type==='epargne'?savings:accounts,f.toAccount.value||t.toAccount);
@@ -178,12 +202,12 @@ function txForm(init={},opts2={}){
   };
   const subs=()=>f.querySelector('#subs').innerHTML=(cat(f.cat.value).subs||[]).map(s=>`<option value="${esc(s)}">`).join('');
   f.type.onchange=sync;f.cat.onchange=subs;if(f.elements.freq)f.elements.freq.onchange=sync;
-  f.date.onchange=()=>{if(f.status.value!=='annule')f.status.value=f.date.value>today()?'prevu':'paye'};sync();
+  f.date.onchange=()=>{if(f.status.value!=='annule')f.status.value=f.date.value>today()?'prevu':'paye';sync()};sync();
 }
 const txById=id=>allTx().find(t=>t.id===id);
 ACT.addTx=()=>txForm(route()==='calendrier'&&ui.day?{date:ui.day}:{});
 ACT.editTx=d=>txForm(txById(d.id));
-ACT.dupTx=d=>{const{id,recId,occ,created,...t}=txById(d.id);txForm({...t,date:today(),status:'paye'})};
+ACT.dupTx=d=>{const{id,recId,occ,created,...t}=txById(d.id);txForm({...t,date:defaultDate(),status:'paye'})};
 ACT.pay=d=>{const t=txById(d.id);txForm({...t,status:'paye',date:t.date>today()?today():t.date},{confirm:true})};
 ACT.viewTx=d=>{
   const t=txById(d.id),c=catOf(t),line=(l,v)=>v?`<div class="kv"><span class="muted">${l}</span><b style="white-space:normal;text-align:right">${esc(v)}</b></div>`:'';
@@ -232,9 +256,9 @@ CHANGE.sort=(d,el)=>{ui.sort=el.value;render()};
 ACT.newRev=()=>txForm({type:'revenu',name:'Salaire',cat:'salaire',method:'Virement'},{freq:'mensuel'});
 ACT.editRec=d=>{
   const r=get('recurring').find(x=>x.id===d.id),t=r.tpl,flow=t.type==='virement'||t.type==='epargne';
-  modal('Modifier la récurrence',`<div class="form">${field('Nom','name',t.name)}${field('Montant (€)','amount',num(t.amount),'inputmode="decimal"')}${select('Fréquence','freq',Object.entries(FREQ),r.freq)}${field('Date de début','start',r.start,`type="date" min="${MIN}"`)}${field('Date de fin (facultative)','end',r.end||'','type="date"')}${flow?'':select('Catégorie','cat',get('categories').filter(c=>(c.kind==='revenu')===(t.type==='revenu')).map(c=>[c.id,c.name]),t.cat)}${select('Compte','account',get('accounts').map(a=>[a.id,a.name]),t.account)}<label style="flex-direction:row;align-items:center"><input type="checkbox" name="active" ${r.active!==false?'checked':''}>Active</label></div><p class="muted">Les transactions déjà validées ne changent pas. Changer la date de début recalcule les échéances.</p>`,v=>{
+  modal('Modifier la récurrence',`<div class="form">${field('Nom','name',t.name)}${field('Montant (€)','amount',num(t.amount),'inputmode="decimal"')}${select('Fréquence','freq',Object.entries(FREQ),r.freq)}${field('Date de début','start',r.start,`type="date" min="${START}"`)}${field('Date de fin (facultative)','end',r.end||'','type="date"')}${flow?'':select('Catégorie','cat',get('categories').filter(c=>(c.kind==='revenu')===(t.type==='revenu')).map(c=>[c.id,c.name]),t.cat)}${select('Compte','account',get('accounts').map(a=>[a.id,a.name]),t.account)}<label style="flex-direction:row;align-items:center"><input type="checkbox" name="active" ${r.active!==false?'checked':''}>Active</label></div><p class="muted">Les transactions déjà validées ne changent pas. Changer la date de début recalcule les échéances.</p>`,v=>{
     const amount=parseAmount(v.amount);if(!(amount>0)||!v.name.trim())return'Nom et montant positif obligatoires.';
-    if(!validDate(v.start)||v.start<MIN||(v.end&&v.end<v.start))return'Vérifie les dates.';
+    if(!validDate(v.start)||v.start<START||(v.end&&v.end<v.start))return'Vérifie les dates.';
     put('recurring',get('recurring').map(x=>x.id===r.id?{...x,freq:v.freq,start:v.start,end:v.end||null,active:!!v.active,tpl:{...x.tpl,name:v.name.trim(),amount,account:v.account,...(flow?{}:{cat:v.cat})}}:x));
   },`<button type="button" data-act="delRec" data-id="${esc(r.id)}">Supprimer</button>`);
 };

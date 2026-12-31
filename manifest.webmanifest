@@ -1,8 +1,8 @@
 {
  "name": "My Little Finance",
- "short_name": "My Finance",
+ "short_name": "Little Finance",
  "lang": "fr",
- "start_url": "./index.html",
+ "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "background_color": "#fff8f8",
