@@ -1,0 +1,105 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>My Little Finance 2027</title>
+<meta name="claude:search" content="Application personnelle de gestion de budget en français : dépenses, revenus, comptes, épargne, calendrier et statistiques. Thème rose avec des teckels.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&display=swap">
+<style>
+/* rose poudré, vieux rose, crème ; menu latéral sur grand écran, barre basse sur téléphone */
+:root{--accent:#c9899d;--strong:color-mix(in srgb,var(--accent) 62%,#49363d);--poudre:#f4d6dc;--pastel:#f9e8ec;--bg:#fff8f8;--creme:#f7f0e7;--card:#fff;--ink:#49363d;--soft:#7d666e;--line:#f2e2e5;--ok:#4c8566;--near:#b0567a;--over:#c0454b;--shadow:0 8px 24px -16px rgba(120,60,75,.3)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--strong:color-mix(in srgb,var(--accent) 70%,#49363d);--pastel:#4a2f39;--poudre:#7d4d5a;--bg:#221a1e;--creme:#33282c;--card:#2d2227;--ink:#f6e8ea;--soft:#bfa6ad;--line:#47363d;--ok:#86c29e;--near:#eb93b4;--over:#f0858f;--shadow:0 8px 24px -14px #000;color-scheme:dark}}
+:root[data-theme=dark]{--strong:color-mix(in srgb,var(--accent) 70%,#49363d);--pastel:#4a2f39;--poudre:#7d4d5a;--bg:#221a1e;--creme:#33282c;--card:#2d2227;--ink:#f6e8ea;--soft:#bfa6ad;--line:#47363d;--ok:#86c29e;--near:#eb93b4;--over:#f0858f;--shadow:0 8px 24px -14px #000;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 'Nunito Sans',system-ui,sans-serif}
+h1,h2,h3,.big{font-family:Fraunces,Georgia,serif;font-weight:600;margin:0;text-wrap:balance}
+h1{font-size:1.55rem}h2{font-size:1.08rem;margin-bottom:12px}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+nav{background:var(--creme);padding:20px 12px;display:flex;flex-direction:column;gap:3px;position:sticky;top:env(safe-area-inset-top,0px);height:100vh;overflow:auto}
+nav b{font-family:Fraunces,serif;font-size:1.15rem;padding:0 10px 14px;color:var(--strong)}
+nav a{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:14px;color:var(--ink);text-decoration:none;font-weight:600;transition:background .2s;white-space:nowrap}
+nav a svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav a[aria-current]{background:var(--card);color:var(--strong);box-shadow:var(--shadow)}
+main{padding-block:20px 110px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:1120px;width:100%;margin:auto;min-width:0}
+.view{animation:in .35s ease}@keyframes in{from{transform:translateY(8px);opacity:.4}}
+header.top{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(12,minmax(0,1fr))}
+.card{background:var(--card);border-radius:22px;padding:18px;box-shadow:var(--shadow);min-width:0;grid-column:span 12}
+.s6{grid-column:span 6}.s4{grid-column:span 4}.s8{grid-column:span 8}.s3{grid-column:span 3}
+.hero{background:linear-gradient(120deg,var(--pastel),var(--creme));display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.big{font-size:2.4rem;font-variant-numeric:tabular-nums}
+.stat .big{font-size:1.45rem}
+.muted{color:var(--soft);font-size:.86rem}
+.ok{color:var(--ok)}.near{color:var(--near)}.over{color:var(--over)}
+button,.btn{font:600 .92rem 'Nunito Sans',system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;cursor:pointer;transition:transform .15s}
+button:hover{transform:translateY(-1px)}
+.btn{text-decoration:none}
+.primary{background:var(--strong);border-color:var(--strong);color:#fff}
+.cancel{opacity:.55;filter:grayscale(1)}.cancel strong{text-decoration:line-through}
+.chip{border-radius:6px;padding:0 3px;font-style:normal;white-space:nowrap}.chip.d{background:var(--strong);color:#fff}.chip.r{background:#cfe6d6;color:#24503a}.chip.p{background:#efe0c8;color:#5e4a22}.chip.x{background:#ddd;color:#555}
+.shell-off nav,.shell-off .fab{display:none}.shell-off{display:block}.shell-off main{max-width:640px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.kv b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mini{padding:4px 10px;font-size:.8rem}
+.on{background:var(--pastel);border-color:var(--poudre)}
+input,select,textarea{font:inherit;width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:9px 11px;min-width:0}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+input[type=color]{padding:3px;height:40px}
+.auto{width:auto}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label{display:flex;flex-direction:column;gap:4px;font-size:.82rem;font-weight:600;color:var(--soft);min-width:0}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form .full{grid-column:1/-1}
+.list{display:flex;flex-direction:column}
+.item{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);min-width:0}
+.item:last-child{border:0}
+.item .grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.ico{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;flex:none;font-size:18px;background:var(--pastel)}
+.amt{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:9px;border-radius:9px;background:var(--creme);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;border-radius:9px;background:var(--ok);transition:width .6s}
+.bar i.near{background:var(--near)}.bar i.over{background:var(--over)}
+.chart{width:100%;height:auto;display:block}.chart text{fill:var(--soft);font-size:11px}.chart [data-tip]{cursor:pointer}
+.tip{min-height:1.4em;text-align:center;font-weight:600;font-size:.86rem}
+.teckel{max-width:100%;height:auto;flex:none}
+.teckel .queue{transform-origin:34px 70px;animation:wag 2.4s ease-in-out infinite}@keyframes wag{50%{transform:rotate(9deg)}}
+.empty{text-align:center;color:var(--soft);padding:14px}
+.fab{position:fixed;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:5;background:var(--strong);color:#fff;border:0;padding:14px 20px;box-shadow:0 10px 25px -8px var(--strong)}
+.overlay{position:fixed;inset:0;background:rgba(50,25,35,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px))}
+.modal{background:var(--card);border-radius:24px;padding:20px;width:min(520px,100%);max-height:100%;overflow:auto;animation:in .25s}
+.err{color:var(--over);font-weight:600;margin:10px 0 0}
+.banner{background:var(--creme);border:1px solid var(--near);border-radius:14px;padding:10px 14px;margin-bottom:14px}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--card);border-radius:20px;box-shadow:var(--shadow);border:1px solid var(--poudre);padding:8px 16px;display:flex;gap:10px;align-items:center;z-index:30;animation:in .3s;width:max-content;max-width:92vw}
+.confetti{position:fixed;top:-12px;width:8px;height:13px;border-radius:2px;z-index:40;pointer-events:none;animation:fall 2.6s ease-in forwards}@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.day{border:1px solid var(--line);border-radius:12px;min-height:78px;padding:5px;text-align:left;background:var(--card);color:var(--ink);display:flex;flex-direction:column;gap:2px;font-size:.72rem;overflow:hidden}
+button.day{border-radius:12px;padding:5px;justify-content:flex-start}
+.day.out{visibility:hidden}.day.sel{outline:2px solid var(--accent)}.day.heavy{background:var(--pastel)}
+.day em{font-style:normal;white-space:nowrap}
+.year{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.year .cal{gap:2px}.year .cal span{aspect-ratio:1;border-radius:4px;background:var(--creme)}.year .cal span.out{visibility:hidden}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+@media (max-width:820px){
+ .app{display:block}
+ nav{position:fixed;inset:auto 0 0 0;top:auto;height:auto;flex-direction:row;justify-content:space-around;gap:0;z-index:6;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:var(--shadow);border-top:1px solid var(--line)}
+ nav b{display:none}nav a{flex-direction:column;gap:2px;font-size:.66rem;padding:8px}nav a span{display:none}nav a[aria-current] span{display:block}nav a svg{width:22px;height:22px}
+ main{padding-block:16px 150px}
+ .s3{grid-column:span 6}.s4,.s6,.s8{grid-column:span 12}
+ .fab{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+ .day{min-height:58px;font-size:.6rem}.cal{gap:2px}
+ .big{font-size:2rem}
+}
+@media (max-width:460px){.form{grid-template-columns:1fr}.day em{font-size:.55rem}button.day{padding:3px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<div class="app"><nav id="nav"></nav><main id="main"><p class="empty">Le teckel va chercher tes comptes…</p></main></div>
+<button class="fab" data-act="addTx">+ Ajouter une transaction</button>
+<div id="modal"></div>
+<script src="core.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+<script src="views.js"></script>
+<script src="io.js"></script>
+<script src="setup.js"></script>
+<script>start()</script>
+
+</body></html>
