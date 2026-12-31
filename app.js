@@ -15,7 +15,7 @@ function render(){
   const wiz=!settings().onboarded&&writable();
   $('.app').classList.toggle('shell-off',wiz);$('.fab').hidden=wiz;
   if(wiz){if(!$('#wizard'))renderWizard();return}
-  $('#nav').innerHTML='<b>My Little Finance</b>'+PAGES.map(([k,l,d])=>`<a href="#${k}" ${k===page?'aria-current="page"':''}><svg viewBox="0 0 24 24"><path d="${d}"/></svg><span>${l}</span></a>`).join('');
+  $('#nav').innerHTML='<b><img class="logo" src="icons/icon-192.png" alt="">My Little Finance</b>'+PAGES.map(([k,l,d])=>`<a href="#${k}" ${k===page?'aria-current="page"':''}><svg viewBox="0 0 24 24"><path d="${d}"/></svg><span>${l}</span></a>`).join('');
   const banner=S.error?S.error:S.mode==='local'?'Mode aperçu : les données restent seulement dans ce navigateur.':S.mode==='offline'?'Base de données injoignable. La saisie est bloquée pour protéger tes données : recharge la page.':'';
   $('#main').innerHTML=(banner?`<div class="banner">${esc(banner)}</div>`:'')+`<div class="${render.last===page?'':'view'}">${VIEWS[page]()}</div>`;
   if(render.last!==page)window.scrollTo(0,0);
@@ -24,11 +24,11 @@ function render(){
 }
 const monthNav=()=>`<div class="row"><button data-act="month" data-v="-1" aria-label="Mois précédent">‹</button>
  <select id="selM" class="auto" data-change="pickMonth" aria-label="Mois">${MOIS.map((m,i)=>`<option value="${i+1}" ${i+1===+ui.ym.slice(5)?'selected':''}>${m}</option>`).join('')}</select>
- <select id="selY" class="auto" data-change="pickMonth" aria-label="Année">${[0,1,2,3,4,5,6,7].map(i=>`<option ${2027+i===+ui.ym.slice(0,4)?'selected':''}>${2027+i}</option>`).join('')}</select>
+ <select id="selY" class="auto" data-change="pickMonth" aria-label="Année">${[0,1,2,3,4,5,6,7,8].map(i=>`<option ${2026+i===+ui.ym.slice(0,4)?'selected':''}>${2026+i}</option>`).join('')}</select>
  <button data-act="month" data-v="1" aria-label="Mois suivant">›</button></div>`;
-const head=(title,extra=monthNav())=>{const n=notifications().length;return `<header class="top"><h1>${title}</h1><div class="row">${extra}<button data-act="center" aria-label="Notifications">🔔${n?' '+n:''}</button></div></header>`};
-ACT.month=d=>{const n=addMonths(ui.ym,+d.v);if(n>='2027-01')ui.ym=n;render()};
-CHANGE.pickMonth=()=>{ui.ym=$('#selY').value+'-'+pad($('#selM').value);render()};
+const head=(title,extra=monthNav())=>{const n=notifications().length;return `<header class="top"><div class="row" style="flex-wrap:nowrap"><img class="logo" src="icons/icon-192.png" alt="My Little Finance"><h1>${title}</h1></div><div class="row">${extra}<button data-act="center" aria-label="Notifications">🔔${n?' '+n:''}</button></div></header>`};
+ACT.month=d=>{const n=addMonths(ui.ym,+d.v);if(n>=MIN.slice(0,7))ui.ym=n;render()};
+CHANGE.pickMonth=()=>{const n=$('#selY').value+'-'+pad($('#selM').value);ui.ym=n<MIN.slice(0,7)?MIN.slice(0,7):n;render()};
 const empty=(text,mood)=>`<div class="empty">${mood?teckel(mood,130):''}<div>${text}</div></div>`;
 const progress=(v,max,cls=state(v,max))=>`<div class="bar"><i class="${cls}" style="width:${Math.min(100,max?v/max*100:0)}%"></i></div>`;
 
@@ -70,7 +70,7 @@ VIEWS.dashboard=()=>{
   const mood=b.total&&b.used>b.total?'calcul':good?'dodo':'coin';
   const kv=(l,v,cls='')=>`<div class="kv"><span class="muted">${l}</span><b class="${cls}">${v}</b></div>`;
   const last=paidTx().concat(allTx()).map(t=>t.updated).filter(Boolean).sort().at(-1);
-  const months=[5,4,3,2,1,0].map(i=>addMonths(ui.ym,-i)).filter(x=>x>='2027-01'),data=months.map(x=>month(x));
+  const months=[5,4,3,2,1,0].map(i=>addMonths(ui.ym,-i)).filter(x=>x>=MIN.slice(0,7)),data=months.map(x=>month(x));
   const bills=[...allTx().filter(t=>statusOf(t)==='prevu'),...pending(MIN,addDays(now,45))].filter(t=>t.type==='depense'&&t.date<=addDays(now,45)).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5);
   const top=b.lines.filter(l=>l.on&&l.limit).sort((x,y)=>y.spent/y.limit-x.spent/x.limit).slice(0,4);
   const goals=get('goals').filter(g=>goalSaved(g)<g.target);
@@ -143,7 +143,7 @@ function txForm(init={},opts2={}){
     const amount=parseAmount(v.amount),name=v.name.trim();
     if(amount==null||amount<=0)return'Indique un montant positif, par exemple 12,50.';
     if(!name)return'Donne un nom à la transaction.';
-    if(!validDate(v.date)||v.date<MIN)return'La date doit être le 01/01/2027 ou après. Le solde de départ se règle dans Comptes.';
+    if(!validDate(v.date)||v.date<MIN)return'La date doit être le 01/07/2026 ou après. Le solde de départ se règle dans Comptes.';
     const x={id:t.id||uid(),type:v.type,status:v.status,created:t.created,name,amount,date:v.date,note:v.note.trim(),account:v.account,recId:t.recId,occ:t.occ};
     if(v.type==='depense'||v.type==='revenu')Object.assign(x,{cat:v.cat,sub:v.sub.trim(),method:v.method});
     else{

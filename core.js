@@ -1,5 +1,5 @@
 /* Données et calculs. Montants en centimes entiers, dates en 'AAAA-MM-JJ'. */
-const MIN='2027-01-01';
+const MIN='2026-07-01';
 const pad=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const toDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};

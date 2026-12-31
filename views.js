@@ -103,7 +103,7 @@ ACT.delGoal=(d,el)=>{if(!armed(el))return;put('goals',get('goals').filter(g=>g.i
 ui.from=null;ui.to=null;ui.cmp=null;
 VIEWS.statistiques=()=>{
   const y=ui.ym.slice(0,4);
-  ui.to??=ui.ym;ui.from??=y+'-01';
+  ui.to??=ui.ym;ui.from??=y==='2026'?'2026-07':y+'-01';
   if(ui.from>ui.to)ui.from=ui.to;
   const span=(x,y)=>{const l=[];for(let m=x;m<=y&&l.length<60;m=addMonths(m,1))l.push(m);return l};
   const months=span(ui.from,ui.to);
@@ -112,13 +112,13 @@ VIEWS.statistiques=()=>{
   const kind=k=>sum(cats.filter(([id])=>cat(id).kind===k),e=>e[1]);
   const labels=months.map(m=>monthName(m).slice(0,4)+(months.length>12?' '+m.slice(2,4):'.'));
   const past=data.filter(d=>d.start<=today());
-  const years=[...new Set(allTx().map(t=>t.date.slice(0,4)).concat('2027'))].sort();
+  const years=[...new Set(allTx().map(t=>t.date.slice(0,4)).concat('2026'))].sort();
   /* période comparée : même durée, par défaut juste avant */
   const cFrom=ui.cmp??addMonths(ui.from,-months.length),cTo=addMonths(cFrom,months.length-1),other=paidTx().filter(t=>t.date.slice(0,7)>=cFrom&&t.date.slice(0,7)<=cTo);
   const A=Object.fromEntries(cats),B=Object.fromEntries(byCat(other)),short=(x,y)=>x===y?monthName(x)+' '+x.slice(0,4):monthName(x).slice(0,4)+'. '+x.slice(0,4)+' – '+monthName(y).slice(0,4)+'. '+y.slice(0,4);
   const revCats=Object.entries(list.filter(t=>t.type==='revenu').reduce((o,t)=>(o[t.cat||'']=(o[t.cat||'']||0)+t.amount,o),{})).sort((x,y)=>y[1]-x[1]);
   const stat=(l,v)=>`<section class="card stat s3"><div class="muted">${l}</div><div class="big">${v}</div></section>`;
-  const pick=(id,v)=>`<input type="month" class="auto" id="${id}" data-change="period" min="2027-01" value="${v}">`;
+  const pick=(id,v)=>`<input type="month" class="auto" id="${id}" data-change="period" min="2026-07" value="${v}">`;
   return head('Statistiques','')+`<div class="row" style="margin-bottom:12px">${[['m','Mois'],['q','Trimestre'],['y','Année']].map(([k,l])=>`<button data-act="preset" data-v="${k}">${l}</button>`).join('')}<span class="muted">Du</span>${pick('sf',ui.from)}<span class="muted">au</span>${pick('st',ui.to)}<button class="mini" data-act="expP" data-v="csv">CSV</button><button class="mini" data-act="expP" data-v="xlsx">Excel</button><button class="mini" data-act="expP" data-v="pdf">PDF</button></div><div class="grid">
   <section class="card hero"><div><h2>Bilan de ${monthName(ui.ym)} ${y}</h2>${summary(ui.ym).map(x=>`<div>${esc(x)}</div>`).join('')}<div class="row" style="margin-top:10px">${monthNav()}</div></div>${teckel('calcul',170)}</section>
   ${stat('Revenus',eur(rev))}${stat('Dépenses',eur(dep))}${stat('Épargne nette',eur(ep))}${stat('Taux d’épargne',rev?Math.round(ep/rev*100)+' %':'—')}
@@ -131,7 +131,7 @@ VIEWS.statistiques=()=>{
   <section class="card s4"><h2>Années</h2><div class="scroll"><table><tr><th>Année</th><th>Revenus</th><th>Dépenses</th></tr>${years.map(yy=>{const l=paidTx().filter(t=>t.date.startsWith(yy));return `<tr><td>${yy}</td><td>${eur(sum(l.filter(t=>t.type==='revenu')))}</td><td>${eur(sum(l.filter(t=>t.type==='depense')))}</td></tr>`}).join('')}</table></div></section></div>`;
 };
 ACT.preset=d=>{const y=ui.ym.slice(0,4),q=Math.floor((+ui.ym.slice(5)-1)/3);
-  [ui.from,ui.to]=d.v==='m'?[ui.ym,ui.ym]:d.v==='q'?[y+'-'+pad(q*3+1),y+'-'+pad(q*3+3)]:[y+'-01',y+'-12'];ui.cmp=null;render()};
+  [ui.from,ui.to]=d.v==='m'?[ui.ym,ui.ym]:d.v==='q'?[y+'-'+pad(q*3+1),y+'-'+pad(q*3+3)]:[y+'-01',y+'-12'];if(ui.from<MIN.slice(0,7))ui.from=MIN.slice(0,7);ui.cmp=null;render()};
 CHANGE.period=(d,el)=>{if(!el.value)return;if(el.id==='sf')ui.from=el.value;else if(el.id==='st')ui.to=el.value;else ui.cmp=el.value;setTimeout(render)};
 
 /* ---------- comptes ---------- */

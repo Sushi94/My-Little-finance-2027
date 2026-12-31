@@ -16,8 +16,8 @@ function renderWizard(){
   const d=wiz.d,s=wiz.step;
   const recur=(key,list)=>list.map((r,i)=>wrow(inp(`${key}.${i}.name`,r.name,'Nom'),money(`${key}.${i}.amount`,r.amount,'Montant par mois (€)'),inp(`${key}.${i}.day`,r.day,'Jour du mois (1 à 31)','inputmode="numeric"'))).join('')+`<button type="button" data-act="wizAdd" data-k="${key}">+ Ajouter une ligne</button>`;
   const body=[
-    ()=>`<div style="text-align:center">${teckel('salut',220)}</div><p>Quelques questions pour partir de tes vrais chiffres. Rien n’est inventé : un champ laissé vide reste vide, et tout reste modifiable ensuite.</p><label>Ton prénom (facultatif)${inp('name',d.name,'Prénom','maxlength="30"')}</label>`,
-    ()=>`<p>Indique le solde de chaque compte <b>au 1er janvier 2027</b>. Vide = 0 €.</p>${d.accounts.map((a,i)=>wrow(inp(`accounts.${i}.name`,a.name,'Nom du compte'),`<select data-w="accounts.${i}.type" aria-label="Type">${opts(Object.entries(TYPES).map(([k,v])=>[k,v[0]]),a.type)}</select>`,money(`accounts.${i}.initial`,a.initial,'Solde de départ (€)'))).join('')}<button type="button" data-act="wizAdd" data-k="accounts">+ Ajouter un compte</button>`,
+    ()=>`<div style="text-align:center"><img src="icons/icon-512.png" alt="My Little Finance" style="width:200px;border-radius:44px"></div><p>Quelques questions pour partir de tes vrais chiffres. Rien n’est inventé : un champ laissé vide reste vide, et tout reste modifiable ensuite.</p><label>Ton prénom (facultatif)${inp('name',d.name,'Prénom','maxlength="30"')}</label>`,
+    ()=>`<p>Indique le solde de chaque compte <b>au 1er juillet 2026</b>. Vide = 0 €.</p>${d.accounts.map((a,i)=>wrow(inp(`accounts.${i}.name`,a.name,'Nom du compte'),`<select data-w="accounts.${i}.type" aria-label="Type">${opts(Object.entries(TYPES).map(([k,v])=>[k,v[0]]),a.type)}</select>`,money(`accounts.${i}.initial`,a.initial,'Solde de départ (€)'))).join('')}<button type="button" data-act="wizAdd" data-k="accounts">+ Ajouter un compte</button>`,
     ()=>`<p>Salaire et autres revenus réguliers. Ils seront <b>attendus</b> chaque mois, et comptés seulement quand tu confirmes les avoir reçus.</p>${recur('inc',d.inc)}`,
     ()=>`<p>Loyer, abonnements… Remplis seulement ce qui te concerne. Chaque échéance restera <b>prévue</b> jusqu’à ce que tu la confirmes.</p>${recur('fix',d.fix)}`,
     ()=>`<label>Objectif d’épargne par mois (€, facultatif)${money('save',d.save,'0,00')}</label>${d.goals.map((g,i)=>wrow(inp(`goals.${i}.name`,g.name,'Nom (ex. Vacances)'),money(`goals.${i}.target`,g.target,'Montant cible (€)'),money(`goals.${i}.initial`,g.initial,'Déjà économisé (€)'),inp(`goals.${i}.deadline`,g.deadline,'Date limite','type="date"'))).join('')}<button type="button" data-act="wizAdd" data-k="goals">+ Ajouter un objectif</button>`,
@@ -40,12 +40,12 @@ function wizFinish(){
   if(accounts.length)put('accounts',accounts);
   const main=(accounts.find(a=>a.type==='courant')||accounts[0]||get('accounts')[0]).id;
   const exists=(name,amount)=>get('recurring').some(r=>norm(r.tpl.name)===norm(name)&&r.tpl.amount===amount);
-  const recs=[...d.inc.map(r=>({...r,type:'revenu'})),...d.fix.map(r=>({...r,type:'depense'}))].filter(r=>r.amount.trim()&&!exists(r.name,val(r.amount))).map((r,i)=>({id:uid()+i,freq:'mensuel',active:true,start:'2027-01-'+pad(+r.day),end:null,
+  const recs=[...d.inc.map(r=>({...r,type:'revenu'})),...d.fix.map(r=>({...r,type:'depense'}))].filter(r=>r.amount.trim()&&!exists(r.name,val(r.amount))).map((r,i)=>({id:uid()+i,freq:'mensuel',active:true,start:'2026-07-'+pad(+r.day),end:null,
     tpl:{type:r.type,name:r.name.trim(),amount:val(r.amount),cat:r.cat||(r.type==='revenu'?'salaire':''),account:main,method:r.type==='revenu'?'Virement':'Prélèvement',sub:'',note:''}}));
   if(recs.length)put('recurring',[...get('recurring'),...recs]);
   const goals=d.goals.filter(g=>g.name.trim()).map((g,i)=>({id:uid()+i,name:g.name.trim(),target:val(g.target),initial:val(g.initial),deadline:g.deadline,icon:'🎯',art:'bocal',desc:''}));
   if(goals.length)put('goals',[...get('goals'),...goals]);
-  if(d.save.trim())put('b-2027-01',{...get('b-2027-01'),saveGoal:val(d.save)});
+  if(d.save.trim())put('b-'+today().slice(0,7),{...get('b-'+today().slice(0,7)),saveGoal:val(d.save)});
   put('categories',get('categories').map(c=>({...c,fav:d.fav.includes(c.id)})));
   put('settings',{...settings(),name:d.name.trim(),onboarded:true});
 }
