@@ -54,11 +54,19 @@ function bars(labels,series){ /* series: [{name,color,values}] */
   ${labels.map((l,i)=>{const x=10+g*i+(g-w*series.length)/2;return series.map((s,j)=>{const v=s.values[i],h=Math.abs(v)/max*155;return `<rect x="${x+j*w}" y="${175-h}" width="${w-2}" height="${h}" rx="4" fill="${v<0?'var(--over)':s.color}" data-tip="${esc(l+' · '+s.name+' : '+eur(v))}"><title>${esc(l+' · '+s.name+' : '+eur(v))}</title></rect>`}).join('')+(i%every?'':`<text x="${10+g*i+g/2}" y="192" text-anchor="middle">${esc(l)}</text>`)}).join('')}</svg>
   <div class="row muted" style="justify-content:center">${series.map(s=>`<span><span style="color:${s.color}">●</span> ${esc(s.name)}</span>`).join('')}</div><div class="tip" aria-live="polite"></div>`;
 }
-function donut(entries){
-  const total=sum(entries,e=>e[1]);if(!total)return empty('Aucune dépense ce mois-ci.','dodo');
-  let off=25;
-  return `<div class="row" style="justify-content:center"><svg class="chart" style="width:170px" viewBox="0 0 42 42" role="img" aria-label="Répartition">${entries.map(([id,v])=>{const c=cat(id),p=v/total*100,o=`<circle r="15.9155" cx="21" cy="21" fill="none" stroke="${esc(c.color)}" stroke-width="7" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${off}" data-tip="${esc(c.name+' : '+eur(v))}"><title>${esc(c.name+' : '+eur(v))}</title></circle>`;off-=p;return o}).join('')}</svg>
-  <div style="flex:1;min-width:170px">${entries.slice(0,8).map(([id,v])=>`<div class="row" style="justify-content:space-between"><span><span style="color:${esc(cat(id).color)}">●</span> ${esc(cat(id).name)}</span><span class="muted">${Math.round(v/total*100)} % · ${eur(v)}</span></div>`).join('')}</div></div><div class="tip"></div>`;
+const groupRows=items=>[...items].sort((a,b)=>b.date.localeCompare(a.date)).map(t=>txRow(t)).join('');
+const signed=v=>v<0?'+'+eur(-v):eur(v);
+function envelopes(list){
+  const groups=catGroups(list);if(!groups.length)return empty('Aucune dépense ce mois-ci.','dodo');
+  const total=sum(groups,g=>Math.max(0,g[1].total));
+  return `<div class="envs">${groups.map(([id,g])=>{const c=cat(id);return `<details class="env" style="--c:${esc(c.color)}"><summary><span class="seal">${esc(c.icon)}</span><strong>${esc(c.name)}</strong><b>${signed(g.total)}</b><small>${g.total>0?Math.round(g.total/total*100)+' %':'remboursé'}</small></summary><div class="list">${groupRows(g.items)}</div></details>`}).join('')}</div>`;
+}
+function groupedList(list,none){
+  if(!list.length)return empty(none,'salut');
+  const block=(icon,name,amount,items)=>`<div class="group"><div class="ghead"><span>${esc(icon)} ${esc(name)}</span><b>${amount}</b></div>${groupRows(items)}</div>`;
+  const rev=list.filter(t=>t.type==='revenu'&&!isRefund(t)),other=list.filter(t=>t.type!=='revenu'&&t.type!=='depense');
+  return catGroups(list).map(([id,g])=>block(cat(id).icon,cat(id).name,signed(g.total),g.items)).join('')
+    +(rev.length?block('💼','Revenus','+'+eur(sum(rev)),rev):'')+(other.length?block('🔄','Épargne et virements','',other):'');
 }
 
 /* ---------- dashboard ---------- */
@@ -86,22 +94,22 @@ VIEWS.dashboard=()=>{
   <section class="card s6"><h2>Résumé du mois</h2>${summary(ui.ym).map(x=>`<div>${esc(x)}</div>`).join('')}${alerts.map(a=>`<div class="near">⚠ ${esc(a.text)}</div>`).join('')}</section>
   <section class="card s6"><h2>Budgets les plus consommés</h2>${b.total?kv(`Budget du mois : ${b.pct} %`,`${eur(b.used)} / ${eur(b.total)}`,state(b.used,b.total))+progress(b.used,b.total):''}${top.map(l=>kv(esc(l.c.icon)+' '+esc(l.c.name),`${eur(l.spent)} / ${eur(l.limit)}`,state(l.spent,l.limit))+progress(l.spent,l.limit)).join('')}${b.total||top.length?'':'<p class="muted">Aucun budget défini.</p><a href="#budgets">Définir un budget</a>'}</section>
   <section class="card s6"><h2>Revenus et dépenses</h2>${bars(data.map(d=>monthName(d.ym).slice(0,4)+'.'),[{name:'Revenus',color:'#8dbb9c',values:data.map(d=>d.rev)},{name:'Dépenses',color:'var(--accent)',values:data.map(d=>d.dep)}])}</section>
-  <section class="card s6"><h2>Dépenses par catégorie</h2>${donut(byCat(m.real))}</section>
-  <section class="card s6"><h2>Dernières transactions</h2><div class="list">${[...m.real].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5).map(t=>txRow(t)).join('')||empty('Rien pour l’instant. Ajoute ta première transaction.','salut')}</div></section>
+  <section class="card s6"><h2>Mes enveloppes</h2>${envelopes(m.real)}</section>
+  <section class="card s6"><h2>Opérations du mois</h2><div class="list">${groupedList(m.real,'Rien pour l’instant. Ajoute ta première transaction.')}</div></section>
   <section class="card s6"><h2>Factures à venir</h2><div class="list">${bills.map(t=>txRow(t)).join('')||empty('Aucune facture prévue.','calendrier')}</div></section>
   <section class="card"><h2>Objectifs en cours</h2>${goals.map(g=>kv(esc(g.icon)+' '+esc(g.name),`${eur(goalSaved(g))} / ${eur(g.target)}`)+progress(goalSaved(g),g.target,'ok')).join('')||'<a href="#objectifs">Créer un objectif</a>'}</section></div>`;
 };
 /* mois de 2026 : dépenses et revenus seulement, pas de soldes */
 function historyView(m,p,data){
-  const year=paidTx().filter(t=>isHistory(t.date)),of=k=>sum(year.filter(t=>t.type===k));
+  const year=paidTx().filter(t=>isHistory(t.date)),of=k=>sum(year.filter(t=>t.type===k))-refunds(year);
   return head('Historique : '+monthName(m.ym)+' 2026')+`<div class="grid">
   <section class="card hero"><div><div class="muted">Dépenses de ${monthName(m.ym)} 2026</div><div class="big">${eur(m.dep)}</div>
    <div class="muted">Sur toute l’année 2026 : ${eur(of('depense'))} de dépenses · ${eur(of('revenu'))} de revenus</div>
    <div class="muted">Ces opérations ne changent pas tes soldes, qui commencent au 01/01/2027.</div>
    <div class="row" style="margin-top:10px"><button class="primary" data-act="addTx">Ajouter une dépense de ${monthName(m.ym)}</button><button data-act="goStart">Revenir à 2027</button></div></div>${teckel('calendrier',170)}</section>
   <section class="card s6"><h2>Revenus et dépenses</h2>${bars(data.map(d=>monthName(d.ym).slice(0,4)+'.'),[{name:'Revenus',color:'#8dbb9c',values:data.map(d=>d.rev)},{name:'Dépenses',color:'var(--accent)',values:data.map(d=>d.dep)}])}</section>
-  <section class="card s6"><h2>Dépenses par catégorie</h2>${donut(byCat(m.real))}</section>
-  <section class="card"><h2>Opérations du mois</h2><div class="list">${[...m.real].sort((a,b)=>b.date.localeCompare(a.date)).map(t=>txRow(t)).join('')||empty('Rien pour ce mois. Ajoute une dépense.','salut')}</div></section></div>`;
+  <section class="card s6"><h2>Mes enveloppes</h2>${envelopes(m.real)}</section>
+  <section class="card"><h2>Opérations du mois</h2><div class="list">${groupedList(m.real,'Rien pour ce mois. Ajoute une dépense.')}</div></section></div>`;
 }
 ACT.goStart=()=>{ui.ym=today().slice(0,7);render()};
 ACT.dismiss=d=>{const s=settings();put('settings',{...s,dismissed:[...s.dismissed,d.id].slice(-300)});render();if($('#modal').firstChild)ACT.center()};

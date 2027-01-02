@@ -136,7 +136,7 @@ function month(ym,ref=today()){
   const real=all.filter(isPaid),future=[...all.filter(t=>statusOf(t)==='prevu'),...pending(start,end)];
   const of=(l,type)=>sum(l.filter(t=>t.type===type));
   const net=l=>sum(l.filter(t=>t.type==='epargne'),t=>t.withdraw?-t.amount:t.amount);
-  const rev=of(real,'revenu'),dep=of(real,'depense'),ep=net(real),planEp=net(future);
+  const rev=of(real,'revenu')-refunds(real),dep=of(real,'depense')-refunds(real),ep=net(real),planEp=net(future);
   const cut=end<ref?end:ref,t=totals(cut),before=totals(addDays(start,-1));
   /* prévision = solde réel + tout ce qui est prévu d'ici la fin du mois (retards compris) */
   let forecast=null,reserved=0;
@@ -148,7 +148,17 @@ function month(ym,ref=today()){
   return{ym,start,end,real,future,all,rev,dep,ep,rest:rev-dep-ep,planRev:of(future,'revenu'),planDep:of(future,'depense'),planEp,reserved,
     forecast,free:forecast==null?null:forecast-Math.max(0,reserved-planEp),courant:t.courant,epargne:t.epargne,total:t.courant+t.epargne,prevTotal:before.courant+before.epargne,at:cut};
 }
-const byCat=list=>{const m={};list.filter(t=>t.type==='depense').forEach(t=>m[t.cat||'']=(m[t.cat||'']||0)+t.amount);return Object.entries(m).sort((a,b)=>b[1]-a[1])};
+/* un remboursement n'est pas un revenu : il réduit les dépenses. « Remboursement X » est déduit de la catégorie de la dépense « X » */
+const isRefund=t=>t.type==='revenu'&&t.cat==='rembours';
+const refunds=l=>sum(l.filter(isRefund));
+function catGroups(list){
+  const m={},add=(id,t,v)=>{const g=m[id]??={total:0,items:[]};g.total+=v;g.items.push(t)};
+  const key=n=>String(n||'').toLowerCase().replace(/^remboursement\s*(de\s+)?/,'').trim();
+  list.filter(t=>t.type==='depense').forEach(t=>add(t.cat||'',t,t.amount));
+  list.filter(isRefund).forEach(t=>{const e=list.find(x=>x.type==='depense'&&key(x.name)===key(t.name));add(e?e.cat||'':'rembours',t,-t.amount)});
+  return Object.entries(m).sort((a,b)=>b[1].total-a[1].total);
+}
+const byCat=list=>catGroups(list).map(([id,g])=>[id,g.total]);
 const cat=id=>get('categories').find(c=>c.id===id)||{id:'',name:'Sans catégorie',icon:'❔',color:'#aa9a9f',kind:'variable'};
 function budgetLine(c,ym){
   const o=get('b-'+ym).cats?.[c.id]||{};

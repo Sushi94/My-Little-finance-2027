@@ -109,21 +109,21 @@ VIEWS.statistiques=()=>{
   const months=span(ui.from,ui.to);
   const data=months.map(m=>month(m)),list=data.flatMap(d=>d.real),cats=byCat(list);
   const rev=sum(data,d=>d.rev),dep=sum(data,d=>d.dep),ep=sum(data,d=>d.ep);
-  const kind=k=>sum(cats.filter(([id])=>cat(id).kind===k),e=>e[1]);
+  const kind=k=>sum(cats.filter(([id])=>(id==='rembours'?'variable':cat(id).kind)===k),e=>e[1]);
   const labels=months.map(m=>monthName(m).slice(0,4)+(months.length>12?' '+m.slice(2,4):'.'));
   const past=data.filter(d=>d.start>=START&&d.start<=today());
   const years=[...new Set(allTx().map(t=>t.date.slice(0,4)).concat('2027'))].sort();
   /* période comparée : même durée, par défaut juste avant */
   const cFrom=ui.cmp??addMonths(ui.from,-months.length),cTo=addMonths(cFrom,months.length-1),other=paidTx().filter(t=>t.date.slice(0,7)>=cFrom&&t.date.slice(0,7)<=cTo);
   const A=Object.fromEntries(cats),B=Object.fromEntries(byCat(other)),short=(x,y)=>x===y?monthName(x)+' '+x.slice(0,4):monthName(x).slice(0,4)+'. '+x.slice(0,4)+' – '+monthName(y).slice(0,4)+'. '+y.slice(0,4);
-  const revCats=Object.entries(list.filter(t=>t.type==='revenu').reduce((o,t)=>(o[t.cat||'']=(o[t.cat||'']||0)+t.amount,o),{})).sort((x,y)=>y[1]-x[1]);
+  const revCats=Object.entries(list.filter(t=>!isRefund(t)&&t.type==='revenu').reduce((o,t)=>(o[t.cat||'']=(o[t.cat||'']||0)+t.amount,o),{})).sort((x,y)=>y[1]-x[1]);
   const stat=(l,v)=>`<section class="card stat s3"><div class="muted">${l}</div><div class="big">${v}</div></section>`;
   const pick=(id,v)=>`<input type="month" class="auto" id="${id}" data-change="period" min="2026-01" value="${v}">`;
   return head('Statistiques','')+`<div class="row" style="margin-bottom:12px">${[['m','Mois'],['q','Trimestre'],['y','Année']].map(([k,l])=>`<button data-act="preset" data-v="${k}">${l}</button>`).join('')}<span class="muted">Du</span>${pick('sf',ui.from)}<span class="muted">au</span>${pick('st',ui.to)}<button class="mini" data-act="expP" data-v="csv">CSV</button><button class="mini" data-act="expP" data-v="xlsx">Excel</button><button class="mini" data-act="expP" data-v="pdf">PDF</button></div><div class="grid">
   <section class="card hero"><div><h2>Bilan de ${monthName(ui.ym)} ${y}</h2>${summary(ui.ym).map(x=>`<div>${esc(x)}</div>`).join('')}<div class="row" style="margin-top:10px">${monthNav()}</div></div>${teckel('calcul',170)}</section>
   ${stat('Revenus',eur(rev))}${stat('Dépenses',eur(dep))}${stat('Épargne nette',eur(ep))}${stat('Taux d’épargne',rev?Math.round(ep/rev*100)+' %':'—')}
   <section class="card"><h2>Revenus, dépenses et épargne par mois</h2>${bars(labels,[{name:'Revenus',color:'#7fa98c',values:data.map(d=>d.rev)},{name:'Dépenses',color:'var(--accent)',values:data.map(d=>d.dep)},{name:'Épargne',color:'#e3b15c',values:data.map(d=>d.ep)}])}</section>
-  <section class="card s6"><h2>Catégories les plus coûteuses</h2>${donut(cats)}</section>
+  <section class="card s6"><h2>Catégories les plus coûteuses</h2>${envelopes(list)}</section>
   <section class="card s6"><h2>Revenus par catégorie</h2>${revCats.map(([id,val])=>`<div class="kv"><span>${esc(cat(id).name)}</span><b>${eur(val)}</b></div>${progress(val,rev||1,'ok')}`).join('')||'<p class="muted">Aucun revenu sur la période.</p>'}<h2 style="margin-top:16px">Taux d’épargne par mois</h2>${data.filter(d=>d.rev).map(d=>`<div class="kv"><span>${monthName(d.ym)} ${d.ym.slice(0,4)}</span><b>${Math.round(d.ep/d.rev*100)} %</b></div>`).join('')||'<p class="muted">Il faut au moins un revenu reçu.</p>'}</section>
   <section class="card s6"><h2>Fixes, variables, occasionnelles</h2>${[['Fixes','fixe'],['Variables','variable'],['Occasionnelles','occasionnelle']].map(([l,k])=>`<div><div class="row" style="justify-content:space-between"><span>${l}</span><span class="amt">${eur(kind(k))}</span></div>${progress(kind(k),dep||1,'ok')}</div>`).join('')}<p class="muted">Occasionnelles : ${cats.filter(([id])=>cat(id).kind==='occasionnelle').map(([id,v])=>esc(cat(id).name)+' '+eur(v)).join(', ')||'aucune'}</p></section>
   <section class="card"><h2>Évolution du solde (hors épargne, fin de mois)</h2>${past.length?bars(past.map(d=>labels[months.indexOf(d.ym)]),[{name:'Solde',color:'var(--poudre)',values:past.map(d=>d.courant)}]):'<p class="muted">Pas encore de mois écoulé.</p>'}</section>
